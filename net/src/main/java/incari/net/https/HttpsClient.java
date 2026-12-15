@@ -48,6 +48,11 @@ public final class HttpsClient implements Https {
         return new HttpsClient(transport, hosts, CertificateChain.pinned(), System::currentTimeMillis);
     }
 
+    /** Pinned roots selected for a specific, narrowly allowlisted service. */
+    public static HttpsClient pinned(Transport transport, Set<String> hosts, CertificateChain certificates) {
+        return new HttpsClient(transport, hosts, certificates, System::currentTimeMillis);
+    }
+
     /**
      * Sends {@code request}. The future fails with an {@link IOException} if the host isn't allowed,
      * the connection or TLS fails, the response is malformed, or it takes too long.

@@ -87,6 +87,14 @@ public final class CertificateChain {
     }
 
     /**
+     * A separate pinned trust set for Incari's Cloudflare notification Worker. Use this only with
+     * an exact Worker-host allowlist in {@link incari.net.https.HttpsClient}.
+     */
+    public static CertificateChain cloudflareWorkers() {
+        return new CertificateChain(TrustAnchors.cloudflareWorkerRoots());
+    }
+
+    /**
      * Checks {@code chain} (DER certificates, leaf first, as the server sent them) for {@code host}
      * at {@code nowMillis}.
      *

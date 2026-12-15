@@ -92,7 +92,29 @@ final class TrustAnchors {
                     + "AjBY8k3qDPlfXu5gKcs68tvWMoQZP3zVL8KxzJOuULsJMsbG7X7JNpQS5GiFBqIb0C8CMQCZ6Ra0DvpWSNSkMBaReNtUjGUB"
                     + "iudQZsIxtzm6uBoiB078a1QWIP8rtedMDE2mT3M=";
 
+    /**
+     * Google Trust Services Root R4 (ECDSA P-384, until 2036-06-22). SHA-256
+     * 71:CC:A5:39:1F:9E:79:4B:04:80:25:30:B3:63:E1:21:DA:8A:30:43:BB:26:66:2F:EA:4D:CA:7F:C9:51:A4:BD.
+     *
+     * <p>Used by Cloudflare's current {@code workers.dev} edge certificate chain. This root is kept
+     * separate from Microsoft sign-in's trust set and is only selected for the allowlisted Worker host.
+     */
+    private static final String GOOGLE_TRUST_SERVICES_ROOT_R4 =
+            "MIICCjCCAZGgAwIBAgIQbkepyIuUtui7OyrYorLBmTAKBggqhkjOPQQDAzBHMQsw"
+                    + "CQYDVQQGEwJVUzEiMCAGA1UEChMZR29vZ2xlIFRydXN0IFNlcnZpY2VzIExMQzEU"
+                    + "MBIGA1UEAxMLR1RTIFJvb3QgUjQwHhcNMTYwNjIyMDAwMDAwWhcNMzYwNjIyMDAw"
+                    + "MDAwWjBHMQswCQYDVQQGEwJVUzEiMCAGA1UEChMZR29vZ2xlIFRydXN0IFNlcnZp"
+                    + "Y2VzIExMQzEUMBIGA1UEAxMLR1RTIFJvb3QgUjQwdjAQBgcqhkjOPQIBBgUrgQQA"
+                    + "IgNiAATzdHOnaItgrkO4NcWBMHtLSZ37wWHO5t5GvWvVYRg1rkDdc/eJkTBa6zzu"
+                    + "hXyiQHY7qca4R9gq55KRanPpsXI5nymfopjTX15YhmUPoYRlBtHci8nHc8iMai/l"
+                    + "xKvRHYqjQjBAMA4GA1UdDwEB/wQEAwIBBjAPBgNVHRMBAf8EBTADAQH/MB0GA1Ud"
+                    + "DgQWBBSATNbrdP9JNqPV2Py1PsVq8JQdjDAKBggqhkjOPQQDAwNnADBkAjBqUFJ0"
+                    + "CMRw3J5QdCHojXohw0+WbhXRIjVhLfoIN+4Zba3bssx9BzT1YBkstTTZbyACMANx"
+                    + "sbqjYAuG7ZoIapVon+Kz4ZNkfF6Tpt95LY2F45TPI11xzPKwTdb+mciUqXWi4w==";
+
     private static volatile List<Certificate> roots = List.of();
+    private static volatile List<Certificate> cloudflareWorkerRoots = List.of();
+
 
     private TrustAnchors() {}
 
@@ -106,6 +128,16 @@ final class TrustAnchors {
                     parse(MICROSOFT_RSA_ROOT_2017),
                     parse(MICROSOFT_ECC_ROOT_2017));
             roots = parsed;
+        }
+        return parsed;
+    }
+
+    /** The separate trust set for the allowlisted Cloudflare Worker host, parsed once. */
+    static List<Certificate> cloudflareWorkerRoots() {
+        List<Certificate> parsed = cloudflareWorkerRoots;
+        if (parsed.isEmpty()) {
+            parsed = List.of(parse(GOOGLE_TRUST_SERVICES_ROOT_R4));
+            cloudflareWorkerRoots = parsed;
         }
         return parsed;
     }

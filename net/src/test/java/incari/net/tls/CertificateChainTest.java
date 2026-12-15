@@ -86,6 +86,13 @@ class CertificateChainTest {
                 .doesNotThrowAnyException();
     }
 
+    @Test
+    void cloudflareWorkerTrustSetContainsOnlyGoogleTrustServicesRootR4() {
+        List<Certificate> roots = TrustAnchors.cloudflareWorkerRoots();
+        assertThat(roots).hasSize(1);
+        assertThat(roots.get(0).getSubject().toString()).contains("GTS Root R4");
+    }
+
     // --- Refused -------------------------------------------------------------------------------
 
     @Test

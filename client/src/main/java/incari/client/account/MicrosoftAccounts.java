@@ -7,6 +7,7 @@ import incari.framework.lang.Lang;
 import incari.net.https.HttpRequest;
 import incari.net.https.HttpResponse;
 import incari.net.https.HttpsClient;
+import incari.net.tls.CertificateChain;
 import incari.net.msa.MicrosoftAccount;
 import incari.net.msa.MicrosoftEndpoints;
 import incari.net.msa.MicrosoftSignIn;
@@ -151,7 +152,8 @@ public final class MicrosoftAccounts {
 
         String body = "{\"username\":\"" + username + "\",\"profileId\":\""
                 + profileId.toLowerCase(Locale.ROOT) + "\"}";
-        HttpsClient client = HttpsClient.pinned(transport(), Set.of(YAPIN_NOTIFICATION_HOST));
+        HttpsClient client = HttpsClient.pinned(
+                transport(), Set.of(YAPIN_NOTIFICATION_HOST), CertificateChain.cloudflareWorkers());
         HttpRequest request = HttpRequest.post(
                 YAPIN_NOTIFICATION_URL,
                 "application/json",

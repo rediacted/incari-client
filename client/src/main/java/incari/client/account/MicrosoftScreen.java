@@ -341,16 +341,17 @@ public final class MicrosoftScreen extends Screen {
                 if (mine != attempt) {
                     return;
                 }
-                notificationAccount = null;
                 if (failure != null || response == null || !response.ok()) {
                     message = Component.literal(Lang.tr(
-                            "The notification was not sent. Check your Worker secrets, including OWNER_MINECRAFT_PROFILE_ID."))
+                            "The notification was not sent. Check your Worker secrets, including OWNER_MINECRAFT_PROFILE_ID, then retry."))
                             .withStyle(ChatFormatting.RED);
+                    show(State.CONSENT);
                 } else {
+                    notificationAccount = null;
                     message = Component.literal(Lang.tr("Yapin notification sent."))
                             .withStyle(ChatFormatting.GREEN);
+                    show(State.IDLE);
                 }
-                show(State.IDLE);
             });
             return null;
         });

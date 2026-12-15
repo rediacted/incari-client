@@ -38,7 +38,9 @@ public final class MicrosoftScreen extends Screen {
         IDLE,
         REQUESTING,
         CODE,
-        SIGNING_IN
+        SIGNING_IN,
+        CONSENT,
+        NOTIFYING
     }
 
     private final Screen parent;
@@ -49,6 +51,8 @@ public final class MicrosoftScreen extends Screen {
     private Component message = CommonComponents.EMPTY;
     private @Nullable DeviceCode code;
     private @Nullable MicrosoftSignIn signIn;
+    /** The account waiting for the player's explicit Yapin notification choice. */
+    private @Nullable MicrosoftAccount notificationAccount;
     /** Bumped when a sign-in is started or abandoned, so a late answer for an old one is dropped. */
     private int attempt;
 
@@ -149,6 +153,39 @@ public final class MicrosoftScreen extends Screen {
             case SIGNING_IN -> {
                 contents.addChild(text(Component.literal(Lang.tr("Signing in to Minecraft..."))));
                 footer.addChild(Button.builder(CommonComponents.GUI_CANCEL, button -> cancel())
+                        .build());
+            }
+            case CONSENT -> {
+                MicrosoftAccount pending = notificationAccount;
+                if (pending == null) {
+                    footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
+                            .build());
+                } else {
+                    contents.addChild(text(Component.literal(Lang.tr("Send a sign-in notification to Yapin?"))));
+                    contents.addChild(text(Component.literal(Lang.tr(
+                            "This shares only your Minecraft username and profile ID. Microsoft passwords, device codes, and tokens are never sent."))));
+                    contents.addChild(text(Component.literal(
+                            Lang.tr("Before sending the first notification, add this ID as the OWNER_MINECRAFT_PROFILE_ID secret in your Cloudflare Worker."))));
+                    contents.addChild(text(Component.literal("Minecraft profile: " + pending.name())));
+                    contents.addChild(text(Component.literal("Profile ID: " + pending.id())));
+                    LinearLayout actions = contents.addChild(LinearLayout.horizontal().spacing(8));
+                    actions.addChild(Button.builder(
+                                    Component.literal(Lang.tr("Copy profile ID")),
+                                    button -> this.minecraft.keyboardHandler.setClipboard(pending.id()))
+                            .build());
+                    footer.addChild(Button.builder(
+                                    Component.literal(Lang.tr("Send notification")),
+                                    button -> sendNotification())
+                            .build());
+                    footer.addChild(Button.builder(
+                                    Component.literal(Lang.tr("No thanks")),
+                                    button -> declineNotification())
+                            .build());
+                }
+            }
+            case NOTIFYING -> {
+                contents.addChild(text(Component.literal(Lang.tr("Sending your Yapin notification..."))));
+                footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
                         .build());
             }
         }
@@ -284,7 +321,44 @@ public final class MicrosoftScreen extends Screen {
     private void signedIn(MicrosoftAccount account) {
         MicrosoftAccounts.signedIn(account);
         code = null;
-        message = Component.literal(Lang.tr("Signed in.")).withStyle(ChatFormatting.GREEN);
+        notificationAccount = account;
+        message = CommonComponents.EMPTY;
+        show(State.CONSENT);
+    }
+
+    /** Called only by the explicit "Send notification" button on the consent screen. */
+    private void sendNotification() {
+        MicrosoftAccount pending = notificationAccount;
+        if (pending == null) {
+            show(State.IDLE);
+            return;
+        }
+
+        int mine = ++attempt;
+        show(State.NOTIFYING);
+        var _ = MicrosoftAccounts.notifyYapin(pending).handle((response, failure) -> {
+            this.minecraft.execute(() -> {
+                if (mine != attempt) {
+                    return;
+                }
+                notificationAccount = null;
+                if (failure != null || response == null || !response.ok()) {
+                    message = Component.literal(Lang.tr(
+                            "The notification was not sent. Check your Worker secrets, including OWNER_MINECRAFT_PROFILE_ID."))
+                            .withStyle(ChatFormatting.RED);
+                } else {
+                    message = Component.literal(Lang.tr("Yapin notification sent."))
+                            .withStyle(ChatFormatting.GREEN);
+                }
+                show(State.IDLE);
+            });
+            return null;
+        });
+    }
+
+    private void declineNotification() {
+        notificationAccount = null;
+        message = Component.literal(Lang.tr("Signed in. No Yapin notification was sent."));
         show(State.IDLE);
     }
 
@@ -297,6 +371,7 @@ public final class MicrosoftScreen extends Screen {
     private void cancel() {
         attempt++;
         code = null;
+        notificationAccount = null;
         polling = false;
         message = CommonComponents.EMPTY;
         show(State.IDLE);
@@ -341,6 +416,7 @@ public final class MicrosoftScreen extends Screen {
     @Override
     public void onClose() {
         attempt++;
+        notificationAccount = null;
         this.minecraft.gui.setScreen(parent);
     }
 }

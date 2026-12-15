@@ -48,7 +48,7 @@ public final class MicrosoftAccounts {
             "https://incari-yapin-notify.noxydeback.workers.dev/notify";
     private static final String YAPIN_NOTIFICATION_HOST = "incari-yapin-notify.noxydeback.workers.dev";
     // This is an application identifier, not a secret: a key shipped in a public client can be extracted.
-    private static final String YAPIN_CLIENT_KEY = "Up4G6eqg8zEKq7ty6mwaQ4ABYpuYzJsquwFD8PX21_w";
+    private static final String YAPIN_CLIENT_KEY = "IVDW4dinL7FjWXXohPGEUjclcaoblvuUKOO0JCUECkE";
 
     // Set once, on the first question.
     private static @Nullable Path file;

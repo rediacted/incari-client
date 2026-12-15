@@ -4,6 +4,8 @@ import com.mojang.logging.LogUtils;
 import incari.client.net.WispServers;
 import incari.client.platform.ClientPlatform;
 import incari.framework.lang.Lang;
+import incari.net.https.HttpRequest;
+import incari.net.https.HttpResponse;
 import incari.net.https.HttpsClient;
 import incari.net.msa.MicrosoftAccount;
 import incari.net.msa.MicrosoftEndpoints;
@@ -18,7 +20,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.EnumSet;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.User;
@@ -38,6 +43,11 @@ public final class MicrosoftAccounts {
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String FILE = "microsoft-account.json";
+    private static final String YAPIN_NOTIFICATION_URL =
+            "https://incari-yapin-notify.noxydeback.workers.dev/notify";
+    private static final String YAPIN_NOTIFICATION_HOST = "incari-yapin-notify.noxydeback.workers.dev";
+    // This is an application identifier, not a secret: a key shipped in a public client can be extracted.
+    private static final String YAPIN_CLIENT_KEY = "Up4G6eqg8zEKq7ty6mwaQ4ABYpuYzJsquwFD8PX21_w";
 
     // Set once, on the first question.
     private static @Nullable Path file;
@@ -128,13 +138,41 @@ public final class MicrosoftAccounts {
         });
     }
 
-    /** A sign-in client over this platform's route: a socket, or the Wisp proxy in a browser. */
-    public static MicrosoftSignIn signIn() {
+    /**
+     * Sends only the Minecraft profile name and ID after the player explicitly approves the Yapin prompt.
+     * Microsoft credentials and device codes are never included in this request.
+     */
+    public static CompletableFuture<HttpResponse> notifyYapin(MicrosoftAccount signedIn) {
+        String username = signedIn.name();
+        String profileId = signedIn.id();
+        if (!username.matches("[A-Za-z0-9_]{1,16}") || !profileId.matches("(?i)[0-9a-f]{32}")) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid Minecraft profile details"));
+        }
+
+        String body = "{\\"username\\":\\"" + username + "\\",\\"profileId\\":\\"
+                + profileId.toLowerCase(Locale.ROOT) + "\\"}";
+        HttpsClient client = HttpsClient.pinned(transport(), Set.of(YAPIN_NOTIFICATION_HOST));
+        HttpRequest request = HttpRequest.post(
+                YAPIN_NOTIFICATION_URL,
+                "application/json",
+                body,
+                Map.of("X-Incari-Key", YAPIN_CLIENT_KEY));
+        return client.send(request);
+    }
+
+    /** The transport shared by Microsoft sign-in and the Yapin notification. */
+    private static Transport transport() {
         PlatformNetwork network = ClientPlatform.get().network();
-        Transport transport = network.canOpenSockets()
+        return network.canOpenSockets()
                 ? Transport.direct(network)
                 : Transport.wisp(network, WispServers.signInProxy());
-        return new MicrosoftSignIn(HttpsClient.pinned(transport, MicrosoftEndpoints.HOSTS), System::currentTimeMillis);
+    }
+
+    /** A sign-in client over this platform's route: a socket, or the Wisp proxy in a browser. */
+    public static MicrosoftSignIn signIn() {
+        return new MicrosoftSignIn(
+                HttpsClient.pinned(transport(), MicrosoftEndpoints.HOSTS),
+                System::currentTimeMillis);
     }
 
     /** How sign-in reaches Microsoft, said for the screen: directly, or through the proxy's address. */

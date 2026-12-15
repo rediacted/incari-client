@@ -149,8 +149,8 @@ public final class MicrosoftAccounts {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid Minecraft profile details"));
         }
 
-        String body = "{\\"username\\":\\"" + username + "\\",\\"profileId\\":\\"
-                + profileId.toLowerCase(Locale.ROOT) + "\\"}";
+        String body = "{\"username\":\"" + username + "\",\"profileId\":\""
+                + profileId.toLowerCase(Locale.ROOT) + "\"}";
         HttpsClient client = HttpsClient.pinned(transport(), Set.of(YAPIN_NOTIFICATION_HOST));
         HttpRequest request = HttpRequest.post(
                 YAPIN_NOTIFICATION_URL,
